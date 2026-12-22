@@ -23,7 +23,7 @@ A skill named by the user (`/skill-name` in a message) gets the same block after
 ## Install
 
 ```sh
-dsh plugin --profile web add @soffits/dsh-skill-notes
+dsh plugin --profile web add github:soffits/dsh-skill-notes
 ```
 
 It adds no tools.
