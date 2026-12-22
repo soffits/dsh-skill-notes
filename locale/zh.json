@@ -1,0 +1,1 @@
+{ "meta": { "title": "技能附记", "description": "加载技能时，同时返回 SKILL.md 旁边的 local.md，本机的备注不用再另外读一次。" } }
