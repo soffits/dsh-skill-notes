@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.3.0]
+
+### Added
+
+- Every file a session read and still has in context is watched, not only files under a skill.
+- The `file_watch` tool: a session adds or silences watches on files, folders and globs.
+- A standing watch list for every session (`watched-files.toml`), with optional `models` and `people` limits. Settings: `watchFile` and `minSecondsBetween`.
+
+### Changed
+
+- A session is no longer told about its own edits and shell commands.
+- A read or watched file is announced at most once per `minSecondsBetween`.
+
 ## [0.2.0]
 
 ### Added
