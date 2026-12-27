@@ -1,9 +1,8 @@
 import { stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { createTwoFilesPatch } from 'diff'
 import { parseNote } from './loaded.js'
 import { noteBlock } from './notes.js'
-import { ownChange } from './own.js'
 import { folderDiff, isSecret, recordOf, shaOf, snapshot } from './snapshot.js'
 
 const LINE_LIMIT = 2000
@@ -63,25 +62,10 @@ function compare(file, now) {
   return { diff: patch(file.text, now.text) }
 }
 
-function othersInFolder(list, now, file, { activity, cwd }) {
-  const root = now.root ?? file.path
-  const times = new Map(now.text.split('\n').map((row) => {
-    const [name, , time] = row.split('\t')
-    return [name, Number(time)]
-  }))
-  return list.split('\n').filter((line) => {
-    const name = line.slice(line.indexOf(' ') + 1)
-    return !ownChange(activity, { path: join(root, name), time: times.get(name), since: file.time, cwd })
-  }).join('\n')
-}
-
-function isOwn(found, now, file, sources) {
-  if (!sources.activity) return false
-  if (found.list !== undefined) {
-    found.list = othersInFolder(found.list, now, file, sources)
-    return found.list === ''
-  }
-  return ownChange(sources.activity, { path: file.path, time: now?.time, since: file.time, cwd: sources.cwd })
+async function writerOf(found, now, file, sources) {
+  const writer = await sources.provenance?.of(file, now, found).catch(() => undefined)
+  if (writer?.lines && writer.sessions) found.list = writer.lines.join('\n')
+  return writer?.sessions ? writer : undefined
 }
 
 export async function findChanges(files, sources) {
@@ -89,21 +73,27 @@ export async function findChanges(files, sources) {
   for (const file of files) {
     const now = await currentShot(file, sources)
     if (now === undefined) continue
-    if (now === null && file.kind === 'read' && !file.skill && !(await mtime(dirname(file.path)))) continue
     const found = compare(file, now)
-    if (!found) continue
-    if (isOwn(found, now, file, sources)) {
+    if (!found) {
+      await sources.provenance?.mark(file, now)
+      continue
+    }
+    const writer = await writerOf(found, now, file, sources)
+    if (writer?.self) {
       sources.quiet?.(file.path, now)
+      await sources.provenance.mark(file, now)
       continue
     }
     if (sources.limited?.(file)) continue
+    await sources.provenance?.mark(file, now)
     changes.push({
       ...found,
       ...(isSecret(file.path) && !now?.folder ? { diff: undefined } : {}),
       skill: file.skill,
       kind: file.kind,
       why: file.why,
-      writer: sources.writerOf?.(file.path, now?.time),
+      writer,
+      unverified: !found.removed && writer === undefined,
       record: recordOf(file.path, now),
     })
   }

@@ -11,7 +11,8 @@ A DeepSeek Harness plugin with one tool, `file_watch`. `tools/post-execute` adds
 - `src/snapshot.js`: the current state of a file, folder or glob.
 - `src/watches.js`: session facts from the log and the watched set.
 - `src/standing.js`: the standing list and the version history.
-- `src/own.js`: which changes the session made itself, and who else wrote a file.
+- `src/writers.js`: content hashes recorded from `tools/execute`, and what each session last saw.
+- `src/provenance.js`: whether a change can be attributed.
 - `src/tool.js`: the `file_watch` tool.
 - `src/persona.js`: the preset's persona text and its per-agent baseline.
 - `src/notice.js`: the message.

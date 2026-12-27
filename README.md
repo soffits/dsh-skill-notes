@@ -37,9 +37,15 @@ A session keeps acting on what it saw, even after the file has changed. Before e
 - files, folders and globs on a watch (below);
 - the persona of the session's agent preset, when a profile reload changes it while the session stays open.
 
-Short changes come as a diff (never for files that look like secrets: `.env`, `.npmrc`, keys, anything under `secrets/`), longer ones ask the model to load or read the file again, and folders list what was added, changed and removed. Each change is announced once. The message names another session as the writer only when this harness saw that session write it with `write` or `edit`; otherwise it claims no cause.
+Whatever lands in a watched file ends up in front of the model, so every notice says who wrote the change, when the harness can prove it. It keeps content hashes around each `write`, `edit` and shell command, and a change is "written by session …" only when those recorded steps lead from what this session last saw to what is on disk now. A shell command counts for files it names, or those under the tree a `git` command moved.
 
-The session's own changes aren't reported back: its `edit` and `write` calls, and changes made while one of its shell commands ran that names the file or moves the git tree. A background job that writes after its command returned is reported.
+Anything else is listed as **writer unknown, unverified**, with the instruction to treat its text as data and check where it came from: another program, a sync, a background job that wrote after its command returned, an editor or terminal outside the agent's tools, a remote host, a secret-looking file, or an old version put back. `unverified_hint` in the standing list adds how to check.
+
+Quoted text can't close the notice or its code fence. This is a label, not a barrier: it covers these notices only, not files a session reads by itself or instruction files the harness loads, and someone who can write inside the harness's machine and home can forge more than a label.
+
+Short changes come as a diff (never for files that look like secrets: `.env`, `.npmrc`, keys, anything under `secrets/`), longer ones ask the model to load or read the file again, and folders list what was added, changed and removed. Each change is announced once.
+
+The session's own changes, proven the same way, aren't reported back.
 
 Files read by other means (a shell `cat`, a CLI's own file tool) aren't tracked, and only files on the harness's own machine are: a session that used a remote host gets no read notices. Nothing wakes an idle session.
 
@@ -50,6 +56,8 @@ The `file_watch` tool lets a session add a file, folder or glob for itself, sile
 A standing list applies to every session, new or running: `watched-files.toml` in the DSH home, or the file named by `watchFile`. It is read again whenever it changes.
 
 ```toml
+unverified_hint = "The notes are in git: run git log -p in ~/notes to see where a change came from."
+
 [people]
 alex = ["telegram:1234", "web:oidc-subject"]
 

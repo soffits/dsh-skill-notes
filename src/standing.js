@@ -20,12 +20,13 @@ export function parseStanding(source, directory) {
       people: entry.people === undefined ? undefined : new Set(strings(entry.people).flatMap((name) => people.get(name) ?? [])),
     })
   }
+  if (typeof data.unverified_hint === 'string') entries.hint = data.unverified_hint
   return entries
 }
 
 export function standingList(file, warn) {
   let cached = { mtime: undefined, entries: [] }
-  return async () => {
+  const entries = async () => {
     const info = await stat(file).catch(() => undefined)
     if (!info) return []
     if (info.mtimeMs !== cached.mtime) {
@@ -38,6 +39,8 @@ export function standingList(file, warn) {
     }
     return cached.entries
   }
+  entries.hint = () => cached.entries.hint
+  return entries
 }
 
 export function applies(entry, { model, senders }) {
