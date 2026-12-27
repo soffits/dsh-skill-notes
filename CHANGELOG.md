@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.4]
+
+### Changed
+
+- Runs on DSH 0.4 as well: `engines.dsh` and the `@deepseek-ai/dsh-llm` peer now end below 0.5.0. DSH 0.4 calls the service with this machine's host name `execHostPolicy` instead of `toolExecHosts`; the plugin asks for either. Checked on 0.4.0-rc.1.
+
 ## [0.4.3]
 
 ### Changed

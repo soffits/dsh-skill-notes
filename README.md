@@ -95,7 +95,7 @@ Keep the list short: every entry can add text to any session. To give diffs, the
 - DSH trims large tool results (the spill policy). A skill that got a note is delivered whole instead, because instructions with a hole in the middle are worse than a long result. Skills without a note are trimmed as usual.
 - The note is added by DSH's tool pipeline. A caller that runs the `skill` tool's `execute` directly, outside that pipeline, gets `SKILL.md` alone.
 
-Tested on DSH 0.3.0-rc.3.
+Tested on DSH 0.3.0-rc.5 and 0.4.0-rc.1.
 
 ## Development
 
