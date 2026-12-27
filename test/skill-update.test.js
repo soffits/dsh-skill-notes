@@ -8,7 +8,7 @@ import { updateHook } from '../src/hooks.js'
 import { personaText, personaWatch } from '../src/persona.js'
 import { noteBlock } from '../src/notes.js'
 
-const settings = plugin.Config({})
+const settings = plugin.Config({ minSecondsBetween: 0 })
 
 function put(path, text) {
   mkdirSync(dirname(path), { recursive: true })

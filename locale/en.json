@@ -1,1 +1,6 @@
-{ "meta": { "title": "Skill notes", "description": "Loading a skill also returns the local.md beside its SKILL.md, in the same result, so the notes of this install are never a second step." } }
+{
+  "meta": {
+    "title": "Skill notes",
+    "description": "Skills come with their local.md, and a session is told when something it loaded, read or watches has changed."
+  }
+}

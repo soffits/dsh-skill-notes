@@ -6,7 +6,12 @@
 - Passed over: wrapping `ctx.skills.get` (reaches every consumer, including anything that shows or edits a skill's own text) and registering a second skill provider (duplicates every skill).
 - The pre-step listener is prepended so it sees the messages DSH's own skill listener injects. Skills a person names don't go through the tool.
 - A note is read with `node:fs`, from the directory DSH reports for the skill, only when that is on the local host.
-- Update notices keep no state file: loads, reads and earlier notices are all in the session log, so compaction and restarts need no handling.
+- Loads, reads, own watches and earlier notices come from the session log, so compaction and restarts need no handling. Only standing files keep versions on disk: no session has their earlier text otherwise.
+- The check runs before a model step, with no file watcher or timer: a session can only act on news at a step, and waking idle sessions belongs to schedulers.
+- Watches are files, folders and globs, never commands: a command would run outside the sandbox at every step, and what one would poll (git refs) is usually a file.
+- "Own change" is decided from the session's tool calls and the modification time. A wrong guess of "own" hides news, so a shell command counts only when it names the file or moves the git tree.
+- The writer is named only from a `write` or `edit` this process saw; anything else would be a guess.
+- A person limit needs every known sender to match, so one person's notes never enter a chat with someone else.
 - Referenced files are compared with the lines in the `read` result's `meta`, not by modification time, so a checkout that only touches files stays quiet.
 - A persona baseline lives in memory: after a restart the system prompt is rendered anew, so there is nothing older to compare with.
 - Session history is read with `session.readEvents()`; `eventAt` is deprecated.

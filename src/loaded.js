@@ -1,4 +1,4 @@
-import { join, resolve, sep } from 'node:path'
+import { isAbsolute, join, resolve, sep } from 'node:path'
 
 export const SKILL_UPDATE = 'skill-update'
 
@@ -56,7 +56,7 @@ export function surfaceItems(events, nodes) {
     const event = bySeq.get(seq)
     if (event?.type === 'user/message') {
       const { source, content } = event.data
-      if (source?.kind === SKILL_UPDATE) items.push({ type: 'notice', files: source.files ?? [] })
+      if (source?.kind === SKILL_UPDATE) items.push({ type: 'notice', time: event.time, files: source.files ?? [] })
       if (source?.kind !== 'skill-invocation') continue
       const load = loadOf(source.name, textOf(content), event.time)
       if (load) items.push({ type: 'load', ...load })
@@ -67,7 +67,7 @@ export function surfaceItems(events, nodes) {
         const load = loadOf(argumentsOf(call).name, textOf(event.data.message.content), call.time)
         if (load) items.push({ type: 'load', ...load })
       } else if (call.name === 'read' && Array.isArray(event.data.meta?.lines)) {
-        items.push({ type: 'read', asked: argumentsOf(call).file_path, ...event.data.meta })
+        items.push({ type: 'read', time: call.time, asked: argumentsOf(call).file_path, ...event.data.meta })
       }
     }
   }
@@ -78,7 +78,19 @@ export function within(path, directory) {
   return typeof path === 'string' && resolve(path).startsWith(resolve(directory) + sep)
 }
 
-export async function trackedFiles(items, { noteFile, realpath }) {
+function withLines(seen, item) {
+  const whole = item.offset === 1 && item.lines.length === item.totalLines
+  const lines = new Map(whole || !seen?.lines ? [] : seen.lines)
+  for (const line of item.lines) lines.set(line.number, line.text)
+  return { time: item.time, lines, whole }
+}
+
+export function rebased(file, record, time) {
+  const sha = record.text === undefined ? record.sha : undefined
+  return { ...file, time, text: record.text, sha, lines: undefined, gone: record.gone }
+}
+
+export async function trackedFiles(items, { noteFile, realpath, skip = () => false, remote = false }) {
   const skills = new Map()
   const files = new Map()
   for (const item of items) {
@@ -90,26 +102,31 @@ export async function trackedFiles(items, { noteFile, realpath }) {
       files.set(body, { path: body, skill: item.name, kind: 'body', time: item.time, text: item.body })
       if (item.note !== null) files.set(note, { path: note, skill: item.name, kind: 'note', time: item.time, text: item.note })
     } else if (item.type === 'notice') {
-      for (const file of item.files) {
-        const seen = files.get(file.path)
-        if (!seen) continue
-        const sha = file.text === undefined ? file.sha : undefined
-        files.set(file.path, { ...seen, text: file.text, sha, lines: undefined, gone: file.gone })
+      for (const record of item.files) {
+        const seen = files.get(record.path)
+        if (seen) files.set(record.path, rebased(seen, record, item.time))
       }
-    } else {
+    } else if (!remote) {
+      let owner
       for (const skill of skills.values()) {
         if (skill.base === undefined) continue
         if (!within(item.asked, skill.base) && !within(item.path, await realpath(skill.base))) continue
-        const asked = typeof item.asked === 'string' && within(item.asked, skill.base) ? resolve(item.asked) : item.path
-        if (asked === join(skill.base, 'SKILL.md') || asked === join(skill.base, noteFile)) break
-        const seen = files.get(asked)
-        const whole = item.offset === 1 && item.lines.length === item.totalLines
-        const lines = new Map(whole || !seen?.lines ? [] : seen.lines)
-        for (const line of item.lines) lines.set(line.number, line.text)
-        files.set(asked, { path: asked, skill: skill.name, kind: 'read', lines, whole })
+        owner = skill
         break
       }
+      const asked = owner && within(item.asked, owner.base) ? resolve(item.asked) : item.path
+      if (owner && (asked === join(owner.base, 'SKILL.md') || asked === join(owner.base, noteFile))) continue
+      if (!owner && (typeof item.path !== 'string' || !isAbsolute(item.path) || skip(item.path))) continue
+      files.set(asked, { path: asked, skill: owner?.name, kind: 'read', ...withLines(files.get(asked), item) })
     }
   }
   return [...files.values()]
+}
+
+export function usedRemoteHost(events, localAlias) {
+  return events.some((event) => {
+    if (event.type !== 'tool/call') return false
+    const { host } = argumentsOf(event.data)
+    return typeof host === 'string' && host !== localAlias
+  })
 }
