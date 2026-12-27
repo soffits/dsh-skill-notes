@@ -46,6 +46,12 @@ async function world(files = { 'SKILL.md': '# Demo\n\nOld rule.\n' }) {
     settings,
     skillLookup: async () => ({ content: body(), resourceBase: { kind: 'directory', path: dir } }),
     persona: () => undefined,
+    writers: {
+      saw: () => {},
+      lastSeen: () => ({ hash: 'seen', at: 0 }),
+      chain: () => ['session-bbbbbbbb-2'],
+      since: () => ['session-bbbbbbbb-2'],
+    },
     warn: (text) => assert.fail(text),
   })
   const agent = { session: { readEvents: async () => events, surface: { nodes } } }
@@ -65,7 +71,7 @@ test('a changed body is announced once, with the changed lines', async () => {
   put(join(w.dir, 'SKILL.md'), '# Demo\n\nNew rule.\n')
   const text = await w.step()
   assert.match(text, /^<system-reminder>/)
-  assert.match(text, /Skill `demo`: .*SKILL\.md changed:/)
+  assert.match(text, /Skill `demo`: .*SKILL\.md changed, written by session bbbbbbbb:/)
   assert.match(text, /-Old rule\.\n\+New rule\./)
   assert.doesNotMatch(text, /local\.md/)
   assert.equal(await w.step(), undefined)
@@ -126,7 +132,7 @@ test('a referenced file the session read is compared line by line', async () => 
   put(join(w.dir, 'references/b.md'), 'x\nchanged outside what was read\n')
   assert.equal(await w.step(), undefined)
   put(join(w.dir, 'references/a.md'), 'one\ntwo\nthree\nfour\n')
-  assert.match(await w.step(), /references\/a\.md changed:\n```diff\n[\s\S]*\+four/)
+  assert.match(await w.step(), /references\/a\.md changed, written by session bbbbbbbb:\n```diff\n[\s\S]*\+four/)
   assert.equal(await w.step(), undefined)
   rmSync(join(w.dir, 'references/a.md'))
   assert.match(await w.step(), /references\/a\.md was removed\./)
@@ -171,7 +177,7 @@ test('a large change asks for a reload, and a trimmed load falls back to the fil
   assert.equal(await trimmed.step(), undefined)
   const later = new Date(Date.now() + 60000)
   utimesSync(join(trimmed.dir, 'SKILL.md'), later, later)
-  assert.match(await trimmed.step(), /SKILL\.md changed\. Call `skill`/)
+  assert.match(await trimmed.step(), /SKILL\.md changed, written by session bbbbbbbb\. Call `skill`/)
   assert.equal(await trimmed.step(), undefined)
 })
 

@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- A change no session was seen writing is marked "writer unknown, unverified" and to be treated as data. The standing list's `unverified_hint` says how to check it.
+- Shell commands count towards naming the writer, and records survive restarts.
+
+### Changed
+
+- A writer, the session itself included, is recognised by content hashes recorded around tool calls, no longer by modification time.
+
+### Fixed
+
+- Text in a changed file, file name or reason can no longer close the notice or its code fence.
+
 ## [0.3.0]
 
 ### Added

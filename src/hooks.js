@@ -4,7 +4,7 @@ import { findChanges } from './changes.js'
 import { rebased, surfaceItems, trackedFiles, usedRemoteHost } from './loaded.js'
 import { updateNotice } from './notice.js'
 import { appendBlock, localDirectory, noteBlock } from './notes.js'
-import { ownActivity } from './own.js'
+import { provenance } from './provenance.js'
 import { absolutePath, recordOf } from './snapshot.js'
 import { sessionFacts, watchedFiles } from './watches.js'
 
@@ -56,7 +56,7 @@ function instructionPaths(events, nodes, cwd) {
   return paths
 }
 
-export function updateHook({ settings, skillLookup, persona, warn, entries = async () => [], store, cwdOf = async () => undefined, writers, localAlias = () => undefined, onRemote = () => false, now = Date.now }) {
+export function updateHook({ settings, skillLookup, persona, warn, entries = async () => [], store, cwdOf = async () => undefined, writers, hint = () => undefined, localAlias = () => undefined, onRemote = () => false, now = Date.now }) {
   const quieted = new WeakMap()
   const changesFor = async (agent, signal, context) => {
     const events = await agent.session.readEvents()
@@ -78,25 +78,19 @@ export function updateHook({ settings, skillLookup, persona, warn, entries = asy
       if (!loaded.has(name)) loaded.set(name, skillLookup(name, agent, signal))
       return loaded.get(name)
     }
-    const session = agent.session.id?.replace(/^session-/, '').slice(0, 8)
     return findChanges(files.map((file) => {
       const own = quiet.get(file.path)
       return own && own.time >= file.time ? rebased(file, own.record, own.time) : file
     }), {
       skill,
       settings,
-      cwd,
-      activity: ownActivity(events),
+      provenance: writers && provenance(writers, agent.session.id),
       quiet: (path, shot) => quiet.set(path, { record: recordOf(path, shot), time: now() }),
       limited: (file) => {
         if (file.kind === 'body' || file.kind === 'note') return false
         const last = facts.notified.get(file.path)
         const seconds = file.kind === 'watch' ? Math.min(EXPLICIT_SECONDS, settings.minSecondsBetween) : settings.minSecondsBetween
         return last !== undefined && now() - last.time < seconds * 1000
-      },
-      writerOf: (path, time) => {
-        const writer = writers?.of(path, time)?.replace(/^session-/, '').slice(0, 8)
-        return writer === session ? undefined : writer
       },
     })
   }
@@ -108,7 +102,7 @@ export function updateHook({ settings, skillLookup, persona, warn, entries = asy
       const changes = await changesFor(agent, signal, { pending: [...messages, ...decision.messages], selection: modelSelection })
       const changed = await persona()?.change(agent)
       if (changes.length === 0 && !changed) return decision
-      const notice = createUserMessage(updateNotice({ changes, persona: changed }, settings))
+      const notice = createUserMessage(updateNotice({ changes, persona: changed, hint: hint() }, settings))
       return { ...decision, messages: [...decision.messages, notice] }
     } catch (error) {
       warn(`skill-notes: update check failed: ${error.stack ?? error}`)

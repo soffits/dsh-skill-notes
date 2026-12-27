@@ -2,11 +2,11 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import z from '@deepseek-ai/schemastery'
 import { invocationHook, toolResultHook, updateHook } from './src/hooks.js'
-import { writerRecord } from './src/own.js'
 import { personaWatch } from './src/persona.js'
 import { absolutePath } from './src/snapshot.js'
 import { history, standingList } from './src/standing.js'
 import { watchTool } from './src/tool.js'
+import { writerRecords } from './src/writers.js'
 
 export const name = 'skill-notes'
 export const inject = ['tools']
@@ -33,15 +33,28 @@ export function apply(ctx, config) {
   const warn = (text) => ctx.logger.warn(text)
   const entries = standingList(standingFile, warn)
   const store = history(join(home, 'skill-notes', 'watch'))
-  const writers = writerRecord()
+  const writers = writerRecords(join(home, 'skill-notes', 'writers.json'))
 
-  ctx.on('tools/post-execute', async (exec, result, next) => {
-    const decision = await next()
-    const path = exec.arguments?.file_path
-    if ((exec.name === 'write' || exec.name === 'edit') && !result.isError && typeof path === 'string') {
-      writers.note(absolutePath(path, undefined), exec.agent?.session.id, Date.now())
+  const callContext = (exec) => {
+    const session = exec.agent?.session.id
+    if (session === undefined) return undefined
+    const args = exec.arguments ?? {}
+    const folders = ctx.get('workingDirectory')
+    const remote = (typeof args.host === 'string' && args.host !== (localAlias() ?? 'local'))
+      || folders?.host(exec.agent.session) !== undefined
+    if (remote) return undefined
+    const directory = typeof args.workdir === 'string' ? args.workdir : folders?.get(exec.agent.session)
+    return { tool: exec.name, path: args.file_path, command: args.command, directory, session }
+  }
+
+  ctx.on('tools/execute', async (exec, next) => {
+    let context
+    try {
+      context = callContext(exec)
+    } catch (error) {
+      warn(`skill-notes: ${error.message}`)
     }
-    return decision
+    return context ? writers.around(context, next) : next()
   })
 
   let persona
@@ -72,6 +85,7 @@ export function apply(ctx, config) {
       store,
       cwdOf,
       writers,
+      hint: () => entries.hint(),
       localAlias,
       onRemote,
       settings: config,

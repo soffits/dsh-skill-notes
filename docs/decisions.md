@@ -9,8 +9,10 @@
 - Loads, reads, own watches and earlier notices come from the session log, so compaction and restarts need no handling. Only standing files keep versions on disk: no session has their earlier text otherwise.
 - The check runs before a model step, with no file watcher or timer: a session can only act on news at a step, and waking idle sessions belongs to schedulers.
 - Watches are files, folders and globs, never commands: a command would run outside the sandbox at every step, and what one would poll (git refs) is usually a file.
-- "Own change" is decided from the session's tool calls and the modification time. A wrong guess of "own" hides news, so a shell command counts only when it names the file or moves the git tree.
-- The writer is named only from a `write` or `edit` this process saw; anything else would be a guess.
+- "Own change" uses the same proof: a wrong guess of "own" hides news.
+- A writer is proven by a chain of content hashes recorded around `write`, `edit` and shell calls, from what the session last saw to what is on disk. Timing alone credited outside text to a failed edit, an unrelated `git pull` or a rolled-back file. Commands are not stored.
+- A shell command's claim is only as good as its window: something else writing the same named file while it runs is credited to it.
+- No scoring of how unusual a change looks: a heuristic filter would be wrong in both directions, and who wrote it is the signal.
 - A person limit needs every known sender to match, so one person's notes never enter a chat with someone else.
 - Referenced files are compared with the lines in the `read` result's `meta`, not by modification time, so a checkout that only touches files stays quiet.
 - A persona baseline lives in memory: after a restart the system prompt is rendered anew, so there is nothing older to compare with.
