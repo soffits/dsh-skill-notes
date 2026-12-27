@@ -1,6 +1,6 @@
 {
   "name": "@soffits/dsh-skill-notes",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Skills come with their local notes, and a session is told when something it loaded, read or watches has changed.",
   "type": "module",
   "main": "./index.js",
