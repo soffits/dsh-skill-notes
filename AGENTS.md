@@ -1,11 +1,15 @@
 # Maintainer notes
 
-A DeepSeek Harness plugin with two listeners and no tools: `tools/post-execute` adds a skill's note to the `skill` tool's result, and a prepended `agent/pre-step` adds it to the instructions DSH injects when a person names a skill. Users read `README.md`; this file and `docs/` are for whoever changes the code.
+A DeepSeek Harness plugin with no tools. `tools/post-execute` adds a skill's note to the `skill` tool's result, a prepended `agent/pre-step` adds it to the instructions DSH injects when a person names a skill, and a second `agent/pre-step` announces changes to what the session loaded. Users read `README.md`; this file and `docs/` are for whoever changes the code.
 
 ## Layout
 
 - `index.js`: the plugin row. Config schema and listener registration.
-- `src/hooks.js`: the two listeners.
+- `src/hooks.js`: the listeners.
+- `src/loaded.js`: what the session's visible log says it loaded.
+- `src/changes.js`: comparing that with the disk.
+- `src/persona.js`: the preset's persona text and its per-agent baseline.
+- `src/notice.js`: the message.
 - `src/notes.js`: finding, reading and wrapping the note. No DSH imports.
 
 ## Rules for changes

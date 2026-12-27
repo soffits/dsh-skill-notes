@@ -1,3 +1,8 @@
+import { realpath } from 'node:fs/promises'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { findChanges } from './changes.js'
+import { surfaceItems, trackedFiles } from './loaded.js'
+import { updateNotice } from './notice.js'
 import { appendBlock, localDirectory, noteBlock } from './notes.js'
 
 const INVOCATION = 'skill-invocation'
@@ -32,5 +37,37 @@ export function invocationHook({ settings, localAlias, skillBase }) {
       return { ...message, content: [...message.content.slice(0, -1), { ...last, text: appendBlock(last.text, block) }] }
     }))
     return changed ? { ...decision, messages } : decision
+  }
+}
+
+export function updateHook({ settings, skillLookup, persona, warn }) {
+  const changesFor = async (agent, signal) => {
+    const events = await agent.session.readEvents()
+    const items = surfaceItems(events, agent.session.surface.nodes)
+    const files = await trackedFiles(items, {
+      noteFile: settings.file,
+      realpath: (path) => realpath(path).catch(() => path),
+    })
+    const loaded = new Map()
+    const skill = (name) => {
+      if (!loaded.has(name)) loaded.set(name, skillLookup(name, agent, signal))
+      return loaded.get(name)
+    }
+    return findChanges(files, { skill, settings })
+  }
+  return async ({ agent, messages, step, signal }, next) => {
+    const decision = await next()
+    if (decision.kind === 'reject' || signal.aborted) return decision
+    if (decision.messages.length === 0 && (step === 1 || messages.length > 0)) return decision
+    try {
+      const changes = await changesFor(agent, signal)
+      const changed = await persona()?.change(agent)
+      if (changes.length === 0 && !changed) return decision
+      const notice = createUserMessage(updateNotice({ changes, persona: changed }, settings))
+      return { ...decision, messages: [...decision.messages, notice] }
+    } catch (error) {
+      warn(`skill-notes: update check failed: ${error.stack ?? error}`)
+      return decision
+    }
   }
 }
