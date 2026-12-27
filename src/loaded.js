@@ -76,8 +76,9 @@ function withLines(seen, item) {
 }
 
 export function rebased(file, record, time) {
+  if (record.gone) return { ...file, time, gone: true }
   const sha = record.text === undefined ? record.sha : undefined
-  return { ...file, time, text: record.text, sha, lines: undefined, gone: record.gone }
+  return { ...file, time, text: record.text, sha, lines: undefined, gone: undefined }
 }
 
 export async function trackedFiles(items, { noteFile, realpath, skip = () => false, remote = false }) {

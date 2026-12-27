@@ -328,3 +328,17 @@ test('each step reads only the events added since the last one', async () => {
   put(w.path('a.txt'), 'three\n', later())
   assert.match(await w.step(), /-two\n\+three/)
 })
+
+test('a read file that comes back unchanged is not announced, a different one is', async () => {
+  for (const [back, told] of [['one\n', false], ['other\n', true]]) {
+    const w = world()
+    put(w.path('a.txt'), 'one\n')
+    await w.read(w.path('a.txt'), 'one\n')
+    await w.step()
+    rmSync(w.path('a.txt'))
+    assert.match(await w.step(), /a\.txt was removed/)
+    put(w.path('a.txt'), back, later())
+    const text = await w.step()
+    assert.equal(/a\.txt now exists/.test(text ?? ''), told)
+  }
+})

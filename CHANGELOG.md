@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.3]
+
+### Changed
+
+- A file that was read, removed and put back with the same content is no longer announced again.
+
 ## [0.4.2]
 
 ### Changed

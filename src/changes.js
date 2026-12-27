@@ -38,9 +38,14 @@ async function currentShot(file, sources) {
   return snapshot(file.path, { literal: file.kind === 'read' }).catch(() => undefined)
 }
 
+function cameBackUnchanged(file, now) {
+  const seenWhole = file.lines ? file.whole : file.text !== undefined || file.sha !== undefined
+  return file.kind === 'read' && seenWhole && compare({ ...file, gone: false }, now) === undefined
+}
+
 function compare(file, now) {
   if (now === null) return file.gone ? undefined : { removed: true }
-  if (file.gone) return { appeared: true }
+  if (file.gone) return cameBackUnchanged(file, now) ? undefined : { appeared: true }
   if (now.large || file.sha !== undefined) {
     if (file.sha !== undefined) return shaOf(now) === file.sha ? undefined : {}
     return now.time > file.time ? {} : undefined
