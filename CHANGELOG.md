@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.2]
+
+### Changed
+
+- A step folds in only the session events added since the last one, so long sessions no longer stall the harness on every step.
+
 ## [0.4.1]
 
 ### Fixed

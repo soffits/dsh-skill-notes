@@ -1,6 +1,7 @@
 import { absolutePath, recordOf, snapshot } from './snapshot.js'
 import { applies } from './standing.js'
-import { sessionFacts, WATCH_TOOL } from './watches.js'
+import { sessionLog } from './log.js'
+import { WATCH_TOOL } from './watches.js'
 
 const describe = (standingFile) => `Watch files for this session. You are told at your next step, once per change, when a watched file, folder or glob changed on disk (your own edits are not reported). Files you read and skills you loaded are already covered; add a watch for anything else.
 What to watch is your own call: add a watch when something you care about could change under you, and remove it when it stops mattering. Nobody has to ask for it or approve it. "remove" also silences a path you read or one from the standing list, for this session.
@@ -9,7 +10,7 @@ This only informs you while you work. It never wakes an idle session; use a watc
 
 export function watchTool({ standingFile, entries, cwdOf, onRemote = () => false }) {
   const listing = async (agent) => {
-    const facts = sessionFacts(await agent.session.readEvents())
+    const facts = (await sessionLog(agent.session)).facts()
     const own = [...facts.watched.values()].map((watch) => `${watch.path} (${watch.why || 'no reason given'})`)
     const standing = (await entries()).filter((entry) => applies(entry, facts) && !facts.muted.has(entry.path))
       .map((entry) => `${entry.path} (standing: ${entry.why})`)
