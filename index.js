@@ -25,7 +25,7 @@ export const Config = z.object({
 })
 
 export function apply(ctx, config) {
-  const localAlias = () => ctx.get('toolExecHosts')?.localAlias
+  const localAlias = () => (ctx.get('execHostPolicy') ?? ctx.get('toolExecHosts'))?.localAlias
   ctx.on('tools/post-execute', toolResultHook({ settings: config, localAlias }))
 
   const home = process.env.DSH_HOME || join(homedir(), '.dsh')
