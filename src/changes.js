@@ -6,6 +6,8 @@ import { noteBlock } from './notes.js'
 import { folderDiff, isSecret, recordOf, shaOf, snapshot } from './snapshot.js'
 
 const LINE_LIMIT = 2000
+const DIFF_CHARS = 512 * 1024
+const DIFF_EDITS = 2000
 
 export function linesOf(text) {
   const lines = text.split('\n').map((line) => line.replace(/\r$/, ''))
@@ -14,8 +16,9 @@ export function linesOf(text) {
 }
 
 export function patch(before, after) {
-  const whole = createTwoFilesPatch('before', 'after', `${before.trimEnd()}\n`, `${after.trimEnd()}\n`, '', '', { context: 1 })
-  return whole.slice(whole.indexOf('@@')).trimEnd()
+  if (before.length + after.length > DIFF_CHARS) return undefined
+  const whole = createTwoFilesPatch('before', 'after', `${before.trimEnd()}\n`, `${after.trimEnd()}\n`, '', '', { context: 1, maxEditLength: DIFF_EDITS })
+  return whole?.slice(whole.indexOf('@@')).trimEnd()
 }
 
 const shown = (line) => (line.length > LINE_LIMIT ? `${line.substring(0, LINE_LIMIT)}... (line truncated to ${LINE_LIMIT} chars)` : line)

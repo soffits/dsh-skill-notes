@@ -75,7 +75,7 @@ export function updateNotice({ changes, persona, hint }, { maxInlineBytes }) {
     parts.push(`Also changed, not shown: ${changes.slice(SECTIONS).map((change) => `${oneLine(change.record.path)}${change.unverified ? ' (unverified)' : ''}`).join(', ')}`)
   }
   if (persona) {
-    parts.push(`Your persona (agent preset \`${persona.preset}\`) has changed. Your system prompt keeps the old wording until the harness restarts; follow the new wording from now on:\n${fenced(patch(persona.before, persona.after), 'diff')}`)
+    parts.push(`Your persona (agent preset \`${persona.preset}\`) has changed. Your system prompt keeps the old wording until the harness restarts; follow the new wording from now on:\n${fenced(patch(persona.before, persona.after) ?? persona.after, 'diff')}`)
   }
   return {
     content: [{ type: 'text', text: `<system-reminder>\n${parts.join('\n\n')}\n</system-reminder>` }],

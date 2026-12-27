@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
-import { absolutePath, FOLDER_LIMIT, isSecret } from './snapshot.js'
+import { readBounded } from './read.js'
+import { absolutePath, FOLDER_LIMIT, isSecret, walk } from './snapshot.js'
 
 export const ABSENT = 'absent'
 const WRITES = 3000
@@ -22,9 +23,8 @@ export const realOf = async (path) => {
 
 export async function hashOf(path) {
   try {
-    const info = await stat(path)
-    if (info.isDirectory() || info.size > HASH_BYTES) return undefined
-    return createHash('sha256').update(await readFile(path)).digest('hex')
+    const bytes = await readBounded(path, HASH_BYTES)
+    return bytes && createHash('sha256').update(bytes).digest('hex')
   } catch (error) {
     return error.code === 'ENOENT' || error.code === 'ENOTDIR' ? ABSENT : undefined
   }
@@ -87,8 +87,16 @@ export function writerRecords(file, { now = Date.now } = {}) {
   }
 
   async function listed(folder) {
-    const names = await readdir(folder, { recursive: true }).catch(() => [])
-    return names.length > FOLDER_LIMIT ? [] : names.map((name) => join(folder, name))
+    const found = []
+    try {
+      for await (const path of walk(folder)) {
+        if (found.length === FOLDER_LIMIT) break
+        found.push(path)
+      }
+    } catch {
+      return found
+    }
+    return found
   }
 
   async function hashes(paths) {
