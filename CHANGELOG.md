@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.1]
+
+### Fixed
+
+- A shell command or watch naming a device, pipe or kernel file made the harness read it without end until it ran out of memory. Only regular files are read, and only up to their size.
+- Diffs of large, very different texts and listings of huge watched folders are bounded.
+
 ## [0.4.0]
 
 ### Added

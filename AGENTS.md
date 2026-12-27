@@ -8,6 +8,7 @@ A DeepSeek Harness plugin with one tool, `file_watch`. `tools/post-execute` adds
 - `src/hooks.js`: the listeners.
 - `src/loaded.js`: what the session's visible log says it loaded.
 - `src/changes.js`: comparing that with the disk.
+- `src/read.js`: the only way a named file is read.
 - `src/snapshot.js`: the current state of a file, folder or glob.
 - `src/watches.js`: session facts from the log and the watched set.
 - `src/standing.js`: the standing list and the version history.
@@ -22,6 +23,7 @@ A DeepSeek Harness plugin with one tool, `file_watch`. `tools/post-execute` adds
 
 - A skill with nothing to add is returned as the very same object: never rebuild a result you don't change.
 - Loading a skill never fails because of its note.
+- Paths come from commands and tool arguments: read them only through `readBounded`, and bound every listing and diff.
 - Replace the tool's `value`, not its `content`: DSH renders it again with its own wrapper, and the spill policy leaves a replaced value whole.
 - No comments in code. Names and structure explain it; keep one only when the code cannot be understood without it, or a file header must carry it (licence, tool directive, shebang).
 

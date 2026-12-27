@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
-import { glob, readdir, readFile, stat } from 'node:fs/promises'
+import { glob, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
+import { readBounded } from './read.js'
 
 export const KEEP_BYTES = 65536
 export const FOLDER_LIMIT = 300
@@ -32,7 +33,7 @@ export const isGlob = (path) => /[*?[{]/.test(path)
 
 const gone = (error) => error.code === 'ENOENT' || error.code === 'ENOTDIR'
 
-async function* walk(directory) {
+export async function* walk(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (SKIPPED.has(entry.name)) continue
     const path = join(directory, entry.name)
@@ -77,8 +78,9 @@ export async function snapshot(path, { literal = false } = {}) {
     if (!info) return { ...await manifest(matches(path), rootOf(path)), root: rootOf(path) }
     if (info.isDirectory()) return await manifest(walk(path), path)
     const time = Math.floor(info.mtimeMs)
-    if (info.size > COMPARE_BYTES) return { time, large: true }
-    return { time, text: await readFile(path, 'utf8') }
+    const bytes = await readBounded(path, COMPARE_BYTES)
+    if (bytes === undefined) return { time, large: true }
+    return { time, text: bytes.toString('utf8') }
   } catch (error) {
     if (gone(error)) return null
     throw error
