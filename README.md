@@ -28,12 +28,25 @@ dsh plugin --profile web add github:soffits/dsh-skill-notes
 
 It adds no tools.
 
+## Update notices
+
+A session keeps acting on the text it loaded, even after the file has changed. Before each model step the plugin compares what is still in the session's context with the disk, and adds one message when something differs:
+
+- a loaded skill's `SKILL.md` or `local.md`, loaded by the `skill` tool or by `/skill-name`;
+- a file under a loaded skill's directory that the session read with the `read` tool (only the lines it saw);
+- the persona of the session's agent preset, when a profile reload changes it while the session stays open.
+
+Short changes come as a diff. Longer ones ask the model to load or read the file again. Each change is announced once; what has been compacted away is left alone.
+
+It reads the session log, so it survives restarts and works on every model route. Files read by other means (a shell `cat`, a CLI's own file tool) aren't tracked.
+
 ## Settings
 
 | Setting | Default | |
 |---|---|---|
 | `file` | `local.md` | Name of the note beside `SKILL.md`. |
 | `maxBytes` | `65536` | A larger note isn't inlined. The result says so and the model reads the file. |
+| `maxInlineBytes` | `4096` | Diff text one update notice may carry. |
 
 ## Behaviour worth knowing
 

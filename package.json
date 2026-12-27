@@ -1,7 +1,7 @@
 {
   "name": "@soffits/dsh-skill-notes",
-  "version": "0.1.0",
-  "description": "Loading a skill also returns the local notes beside its SKILL.md, in the same result.",
+  "version": "0.2.0",
+  "description": "Skills come with their local notes, and a session is told when a skill or persona it loaded has changed.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -33,9 +33,11 @@
     "check": "for f in index.js src/*.js test/*.js; do node --check \"$f\" || exit 1; done"
   },
   "peerDependencies": {
+    "@deepseek-ai/dsh-llm": ">=0.3.0-rc.3 <0.4.0-0",
     "@deepseek-ai/schemastery": "^3.18.5"
   },
   "devDependencies": {
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.5",
     "@deepseek-ai/schemastery": "^3.19.0"
   },
   "keywords": [
@@ -56,5 +58,9 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "diff": "^10.0.1",
+    "yaml": "^2.9.1"
   }
 }
