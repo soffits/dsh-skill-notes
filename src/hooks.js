@@ -1,12 +1,13 @@
 import { realpath } from 'node:fs/promises'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { findChanges } from './changes.js'
-import { rebased, surfaceItems, trackedFiles, usedRemoteHost } from './loaded.js'
+import { rebased, trackedFiles } from './loaded.js'
+import { sessionLog } from './log.js'
 import { updateNotice } from './notice.js'
 import { appendBlock, localDirectory, noteBlock } from './notes.js'
 import { provenance } from './provenance.js'
-import { absolutePath, recordOf } from './snapshot.js'
-import { sessionFacts, watchedFiles } from './watches.js'
+import { recordOf } from './snapshot.js'
+import { watchedFiles } from './watches.js'
 
 const INVOCATION = 'skill-invocation'
 
@@ -43,32 +44,25 @@ export function invocationHook({ settings, localAlias, skillBase }) {
   }
 }
 
-const INSTRUCTIONS = 'agent-instructions'
 const EXPLICIT_SECONDS = 60
-
-function instructionPaths(events, nodes, cwd) {
-  const shown = new Set(nodes)
-  const paths = new Set()
-  for (const event of events) {
-    if (event.type !== 'user/message' || !shown.has(event.seq) || event.data.source?.kind !== INSTRUCTIONS) continue
-    for (const change of event.data.source.changes ?? []) if (change.path) paths.add(absolutePath(change.path, cwd))
-  }
-  return paths
-}
 
 export function updateHook({ settings, skillLookup, persona, warn, entries = async () => [], store, cwdOf = async () => undefined, writers, hint = () => undefined, localAlias = () => undefined, onRemote = () => false, now = Date.now }) {
   const quieted = new WeakMap()
   const changesFor = async (agent, signal, context) => {
-    const events = await agent.session.readEvents()
+    const log = await sessionLog(agent.session)
     const nodes = agent.session.surface.nodes
     const cwd = await cwdOf(agent, signal).catch(() => undefined)
-    const instructions = instructionPaths(events, nodes, cwd)
-    const facts = sessionFacts(events, context)
-    const read = await trackedFiles(surfaceItems(events, nodes), {
+    const instructions = log.instructions(nodes, cwd)
+    const facts = log.facts(context)
+    const realpaths = new Map()
+    const read = await trackedFiles(log.items(nodes), {
       noteFile: settings.file,
-      realpath: (path) => realpath(path).catch(() => path),
+      realpath: (path) => {
+        if (!realpaths.has(path)) realpaths.set(path, realpath(path).catch(() => path))
+        return realpaths.get(path)
+      },
       skip: (path) => instructions.has(path),
-      remote: onRemote(agent) || usedRemoteHost(events, localAlias() ?? 'local'),
+      remote: onRemote(agent) || log.remote(localAlias() ?? 'local'),
     })
     const files = await watchedFiles(read, facts, { entries: await entries(), store, warn })
     if (!quieted.has(agent.session)) quieted.set(agent.session, new Map())

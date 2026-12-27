@@ -36,7 +36,7 @@ function loadOf(name, text, time) {
   }
 }
 
-function argumentsOf(call) {
+export function argumentsOf(call) {
   try {
     return JSON.parse(call.arguments)
   } catch {
@@ -44,34 +44,24 @@ function argumentsOf(call) {
   }
 }
 
-export function surfaceItems(events, nodes) {
-  const bySeq = new Map()
-  const calls = new Map()
-  for (const event of events) {
-    bySeq.set(event.seq, event)
-    if (event.type === 'tool/call') calls.set(event.data.callId, { ...event.data, time: event.time })
+export function itemOf(event, calls) {
+  if (event.type === 'user/message') {
+    const { source, content } = event.data
+    if (source?.kind === SKILL_UPDATE) return { type: 'notice', time: event.time, files: source.files ?? [] }
+    if (source?.kind !== 'skill-invocation') return undefined
+    const load = loadOf(source.name, textOf(content), event.time)
+    return load && { type: 'load', ...load }
   }
-  const items = []
-  for (const seq of nodes) {
-    const event = bySeq.get(seq)
-    if (event?.type === 'user/message') {
-      const { source, content } = event.data
-      if (source?.kind === SKILL_UPDATE) items.push({ type: 'notice', time: event.time, files: source.files ?? [] })
-      if (source?.kind !== 'skill-invocation') continue
-      const load = loadOf(source.name, textOf(content), event.time)
-      if (load) items.push({ type: 'load', ...load })
-    } else if (event?.type === 'tool/result') {
-      const call = calls.get(event.data.message.toolCallId)
-      if (call === undefined || event.data.message.isError || event.data.error) continue
-      if (call.name === 'skill') {
-        const load = loadOf(argumentsOf(call).name, textOf(event.data.message.content), call.time)
-        if (load) items.push({ type: 'load', ...load })
-      } else if (call.name === 'read' && Array.isArray(event.data.meta?.lines)) {
-        items.push({ type: 'read', time: call.time, asked: argumentsOf(call).file_path, ...event.data.meta })
-      }
-    }
+  const call = calls.get(event.data.message.toolCallId)
+  if (call === undefined || event.data.message.isError || event.data.error) return undefined
+  if (call.name === 'skill') {
+    const load = loadOf(argumentsOf(call).name, textOf(event.data.message.content), call.time)
+    return load && { type: 'load', ...load }
   }
-  return items
+  if (call.name === 'read' && Array.isArray(event.data.meta?.lines)) {
+    return { type: 'read', time: call.time, asked: argumentsOf(call).file_path, ...event.data.meta }
+  }
+  return undefined
 }
 
 export function within(path, directory) {
@@ -121,12 +111,4 @@ export async function trackedFiles(items, { noteFile, realpath, skip = () => fal
     }
   }
   return [...files.values()]
-}
-
-export function usedRemoteHost(events, localAlias) {
-  return events.some((event) => {
-    if (event.type !== 'tool/call') return false
-    const { host } = argumentsOf(event.data)
-    return typeof host === 'string' && host !== localAlias
-  })
 }

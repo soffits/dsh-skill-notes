@@ -8,6 +8,7 @@ A DeepSeek Harness plugin with one tool, `file_watch`. `tools/post-execute` adds
 - `src/hooks.js`: the listeners.
 - `src/loaded.js`: what the session's visible log says it loaded.
 - `src/changes.js`: comparing that with the disk.
+- `src/log.js`: the session log folded as it grows; a step reads only the new events.
 - `src/read.js`: the only way a named file is read.
 - `src/snapshot.js`: the current state of a file, folder or glob.
 - `src/watches.js`: session facts from the log and the watched set.

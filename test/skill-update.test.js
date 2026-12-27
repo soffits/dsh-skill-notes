@@ -54,7 +54,7 @@ async function world(files = { 'SKILL.md': '# Demo\n\nOld rule.\n' }) {
     },
     warn: (text) => assert.fail(text),
   })
-  const agent = { session: { readEvents: async () => events, surface: { nodes } } }
+  const agent = { session: { readEvents: async (from = 0) => events.slice(from), surface: { nodes } } }
   const step = async () => {
     const decision = await hook({ agent, messages: [], step: 2, signal: new AbortController().signal }, async () => ({ kind: 'continue', messages: [] }))
     const [notice] = decision.messages

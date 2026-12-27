@@ -36,6 +36,7 @@ function world({ list = '', settings = { minSecondsBetween: 0 }, writers = write
     })
     add('tool/result', { message: { toolCallId: callId, content: [{ type: 'text', text: 'ok' }] }, meta: result.meta })
   }
+  const clock = { shift: 0 }
   const entries = standingList(listFile, (text) => assert.fail(text))
   const hook = updateHook({
     settings: plugin.Config(settings),
@@ -47,8 +48,10 @@ function world({ list = '', settings = { minSecondsBetween: 0 }, writers = write
     cwdOf: async () => dir,
     writers,
     hint: () => entries.hint(),
+    now: () => Date.now() + clock.shift,
   })
-  const agent = { session: { id, readEvents: async () => events, surface: { nodes } } }
+  const reads = []
+  const agent = { session: { id, readEvents: async (from = 0) => { reads.push(from); return events.slice(from) }, surface: { nodes } } }
   const step = async () => {
     const decision = await hook({ agent, messages: [], step: 2, signal: new AbortController().signal }, async () => ({ kind: 'continue', messages: [] }))
     const [notice] = decision.messages
@@ -66,7 +69,7 @@ function world({ list = '', settings = { minSecondsBetween: 0 }, writers = write
   })
   const message = (source) => add('user/message', { source, content: [] })
   add('request/context', { provider: 'acme', model: 'large-1' }, false)
-  return { dir, events, nodes, add, call, step, watch, read, message, path: (name) => join(dir, name) }
+  return { dir, events, nodes, add, call, step, watch, read, message, reads, clock, path: (name) => join(dir, name) }
 }
 
 const later = () => Date.now() + 5000
@@ -148,7 +151,7 @@ test('the same file is told at most once per interval, then with the whole diffe
   assert.match(await w.step(), /\+two/)
   put(w.path('a.txt'), 'three\n', later())
   assert.equal(await w.step(), undefined)
-  w.events.findLast((event) => event.type === 'user/message').time -= 601000
+  w.clock.shift = 601000
   assert.match(await w.step(), /-two\n\+three/)
 })
 
@@ -311,4 +314,17 @@ test('a damaged record file only means nothing is verified', async () => {
   const file = join(mkdtempSync(join(tmpdir(), 'writers-')), 'writers.json')
   writeFileSync(file, '{"writes":[],"seen":{}}')
   assert.equal(writerRecords(file).lastSeen('me', 'x'), undefined)
+})
+
+test('each step reads only the events added since the last one', async () => {
+  const w = world()
+  put(w.path('a.txt'), 'one\n')
+  await w.read(w.path('a.txt'), 'one\n')
+  await w.step()
+  const seen = w.events.length
+  put(w.path('a.txt'), 'two\n', later())
+  assert.match(await w.step(), /a\.txt changed/)
+  assert.equal(w.reads.at(-1), seen)
+  put(w.path('a.txt'), 'three\n', later())
+  assert.match(await w.step(), /-two\n\+three/)
 })
