@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.5]
+
+### Fixed
+
+- Files written by an agent that runs its own tools, shown as `write` and `edit` calls by another plugin, were announced to that session as written by an unknown writer. They now count as its own, and other sessions see who wrote them.
+
 ## [0.4.4]
 
 ### Changed

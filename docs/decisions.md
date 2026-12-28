@@ -11,6 +11,9 @@
 - Watches are files, folders and globs, never commands: a command would run outside the sandbox at every step, and what one would poll (git refs) is usually a file.
 - "Own change" uses the same proof: a wrong guess of "own" hides news.
 - A writer is proven by a chain of content hashes recorded around `write`, `edit` and shell calls, from what the session last saw to what is on disk. Timing alone credited outside text to a failed edit, an unrelated `git pull` or a rolled-back file. Commands are not stored.
+- A call that reaches `tools/post-execute` without passing our `tools/execute` listener was run elsewhere. Its write is hashed from the text of the call and result, since the disk had already changed. For `write` that is the `content` argument: `after` is made for a diff, and one agent reports a final newline there that it did not write. Calls we did run keep the disk hashes, because DSH's result text has normalized line endings.
+- Such calls are reported one per step although several may already be on disk, so an unexplained change waits while reports keep coming. The 30 second limit stops a long turn from hiding outside changes.
+- Shell commands run elsewhere are not credited: neither the files they changed nor the text before them is known.
 - A shell command's claim is only as good as its window: something else writing the same named file while it runs is credited to it.
 - No scoring of how unusual a change looks: a heuristic filter would be wrong in both directions, and who wrote it is the signal.
 - A person limit needs every known sender to match, so one person's notes never enter a chat with someone else.

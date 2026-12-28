@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { ABSENT, hashOf, realOf } from './writers.js'
 
 export function provenance(writers, session) {
+  const reporting = writers.takeReporting(session)
   const short = (id) => id.replace(/^session-/, '').slice(0, 8)
   const judged = (sessions) => sessions && {
     self: sessions.every((id) => id === session),
@@ -16,6 +17,9 @@ export function provenance(writers, session) {
     async mark(file, now) {
       const { path, folder, hash } = await current(file, now)
       writers.saw(session, path, hash, { folder })
+    },
+    async mayArrive(file) {
+      return reporting && writers.mayArrive(session, await realOf(file.path))
     },
     async of(file, now, found) {
       const { path, folder, hash } = await current(file, now)

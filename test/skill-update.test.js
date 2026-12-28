@@ -48,6 +48,7 @@ async function world(files = { 'SKILL.md': '# Demo\n\nOld rule.\n' }) {
     persona: () => undefined,
     writers: {
       saw: () => {},
+      takeReporting: () => false,
       lastSeen: () => ({ hash: 'seen', at: 0 }),
       chain: () => ['session-bbbbbbbb-2'],
       since: () => ['session-bbbbbbbb-2'],

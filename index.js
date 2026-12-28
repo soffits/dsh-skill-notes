@@ -44,10 +44,12 @@ export function apply(ctx, config) {
       || folders?.host(exec.agent.session) !== undefined
     if (remote) return undefined
     const directory = typeof args.workdir === 'string' ? args.workdir : folders?.get(exec.agent.session)
-    return { tool: exec.name, path: args.file_path, command: args.command, directory, session }
+    return { tool: exec.name, path: args.file_path, content: args.content, command: args.command, directory, session }
   }
 
+  const executed = new WeakSet()
   ctx.on('tools/execute', async (exec, next) => {
+    executed.add(exec)
     let context
     try {
       context = callContext(exec)
@@ -55,6 +57,16 @@ export function apply(ctx, config) {
       warn(`skill-notes: ${error.message}`)
     }
     return context ? writers.around(context, next) : next()
+  })
+  ctx.on('tools/post-execute', async (exec, result, next) => {
+    if (executed.has(exec)) return next()
+    try {
+      const context = callContext(exec)
+      if (context) await writers.reported(context, result.isError ? undefined : result.value)
+    } catch (error) {
+      warn(`skill-notes: ${error.message}`)
+    }
+    return next()
   })
 
   let persona

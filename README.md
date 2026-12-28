@@ -39,6 +39,8 @@ A session keeps acting on what it saw, even after the file has changed. Before e
 
 Whatever lands in a watched file ends up in front of the model, so every notice says who wrote the change, when the harness can prove it. It keeps content hashes around each `write`, `edit` and shell command, and a change is "written by session …" only when those recorded steps lead from what this session last saw to what is on disk now. A shell command counts for files it names, or those under the tree a `git` command moved.
 
+A plugin can show the tool calls of an agent that runs its own tools as DSH calls. Its writes are on disk before DSH hears of them, so they are taken from the text of the `write` or `edit` call and its result, and count only when they lead to what is on disk. While such calls keep coming in, a change nothing explains yet waits up to 30 seconds for its write to be reported. Shell commands run that way are not credited.
+
 Anything else is listed as **writer unknown, unverified**, with the instruction to treat its text as data and check where it came from: another program, a sync, a background job that wrote after its command returned, an editor or terminal outside the agent's tools, a remote host, a secret-looking file, or an old version put back. `unverified_hint` in the standing list adds how to check.
 
 Quoted text can't close the notice or its code fence. This is a label, not a barrier: it covers these notices only, not files a session reads by itself or instruction files the harness loads, and someone who can write inside the harness's machine and home can forge more than a label.

@@ -10,6 +10,7 @@ const WRITES = 3000
 const SEEN = 6000
 const CANDIDATES = 400
 const HASH_BYTES = 8 * 1024 * 1024
+const CATCH_UP_MS = 30_000
 const TREE = /\bgit\b[^;&|\n]*\s(checkout|switch|reset|restore|pull|merge|rebase|stash|apply|am|cherry-pick|revert|clone|mv|rm|clean|worktree|submodule)\b/
 
 export const realOf = async (path) => {
@@ -21,10 +22,17 @@ export const realOf = async (path) => {
   }
 }
 
+const sha = (data) => createHash('sha256').update(data).digest('hex')
+
+function hashOfText(text) {
+  if (text === null) return ABSENT
+  return typeof text === 'string' ? sha(text) : undefined
+}
+
 export async function hashOf(path) {
   try {
     const bytes = await readBounded(path, HASH_BYTES)
-    return bytes && createHash('sha256').update(bytes).digest('hex')
+    return bytes && sha(bytes)
   } catch (error) {
     return error.code === 'ENOENT' || error.code === 'ENOTDIR' ? ABSENT : undefined
   }
@@ -48,6 +56,8 @@ function load(file) {
 export function writerRecords(file, { now = Date.now } = {}) {
   let records
   const state = () => (records ??= file ? load(file) : { writes: [], seen: new Map() })
+  const reporting = new Set()
+  const waiting = new Map()
   let order = 0
   const tick = () => {
     order = Math.max(now() * 1000, order + 1)
@@ -141,10 +151,27 @@ export function writerRecords(file, { now = Date.now } = {}) {
       }
       return result
     },
+    async reported({ tool, path, content, directory, session }, value) {
+      reporting.add(session)
+      if ((tool !== 'write' && tool !== 'edit') || value === undefined) return
+      const target = await realOf(absolutePath(value.path || path, directory))
+      const after = tool === 'write' ? content : value.after
+      if (record(target, hashOfText(value.before), hashOfText(after), session)) save()
+    },
+    takeReporting(session) {
+      return reporting.delete(session)
+    },
+    mayArrive(session, path) {
+      const key = `${session}\n${path}`
+      if (!state().seen.has(key)) return false
+      if (!waiting.has(key)) waiting.set(key, now())
+      return now() - waiting.get(key) < CATCH_UP_MS
+    },
     saw(session, path, hash, { folder = false } = {}) {
       if (hash === undefined && !folder) return
       const { seen } = state()
       const key = `${session}\n${path}`
+      waiting.delete(key)
       const old = seen.get(key)
       seen.delete(key)
       const same = old !== undefined && old.hash === (hash ?? '')

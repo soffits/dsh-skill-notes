@@ -92,6 +92,7 @@ export async function findChanges(files, sources) {
       await sources.provenance.mark(file, now)
       continue
     }
+    if (!writer && await sources.provenance?.mayArrive(file)) continue
     if (sources.limited?.(file)) continue
     await sources.provenance?.mark(file, now)
     changes.push({
